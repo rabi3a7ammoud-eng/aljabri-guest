@@ -1,6 +1,9 @@
+
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+
+const API = "http://127.0.0.1:8000/api";
 
 const serviceIcons = [
   <svg key="cafe" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#C5A059" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
@@ -24,328 +27,367 @@ const serviceIcons = [
     <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
     <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
   </svg>,
-  <svg key="rating" width="84" height="48" viewBox="0 0 72 24" fill="none" stroke="#C5A059" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-    <polygon points="12 3 14.5 8.5 20.5 9.2 16 13.3 17.2 19.2 12 16.3 6.8 19.2 8 13.3 3.5 9.2 9.5 8.5 12 3" />
-    <polygon points="36 2 38.8 7.8 45.2 8.6 40.5 13 41.7 19.3 36 16.2 30.3 19.3 31.5 13 26.8 8.6 33.2 7.8 36 2" />
-    <polygon points="60 3 62.5 8.5 68.5 9.2 64 13.3 65.2 19.2 60 16.3 54.8 19.2 56 13.3 51.5 9.2 57.5 8.5 60 3" />
-  </svg>,
-  <svg key="wifi" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#C5A059" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M5 12.55a11 11 0 0 1 14.08 0" />
-    <path d="M1.42 9a16 16 0 0 1 21.16 0" />
-    <path d="M8.53 16.11a6 6 0 0 1 6.95 0" />
-    <line x1="12" y1="20" x2="12.01" y2="20" />
-  </svg>
+  
+<svg
+  key="rating"
+  width="84"
+  height="48"
+  viewBox="0 0 84 48"
+  fill="none"
+  stroke="#C5A059"
+  strokeWidth="1.6"
+  strokeLinecap="round"
+  strokeLinejoin="round"
+>
+  <polygon points="14,13 17,21 25,21 19,26 21,35 14,30 7,35 9,26 3,21 11,21" />
+  <polygon points="42,13 45,21 53,21 47,26 49,35 42,30 35,35 37,26 31,21 39,21" />
+  <polygon points="70,13 73,21 81,21 75,26 77,35 70,30 63,35 65,26 59,21 67,21" />
+</svg>
+
 ];
 
 const translations = {
   "العربية": {
-    dir: "rtl",
-    arrow: "←",
-    hotelName: "فندق الجابري",
-    roomLabel: "غرفتك: 305",
-    welcomeSmall: "مرحباً بك في",
+    dir: "rtl", arrow: "←", hotelName: "فندق الجابري",
+    roomLabel: "غرفتك: 305", welcomeSmall: "مرحباً بك في",
     welcomeText: "نسعد بإقامتك، كيف يمكننا خدمتك اليوم؟",
-    servicesTag: "خدماتنا",
-    servicesHeading: "Services & Amenities",
+    servicesTag: "خدماتنا", servicesHeading: "Services & Amenities",
     servicesSub: "كل ما تحتاجه أثناء إقامتك في مكان واحد",
     requestsTitle: "طلباتي الأخيرة",
     requestsSub: "ستظهر طلباتك هنا لمتابعة حالتها.",
     noRequests: "لا توجد طلبات",
     footerBrand: "فندق الجابري - AL-JABRI HOTEL",
-    footerText: "نسعد بخدمتكم وننتمنى لكم إقامة سعيدة",
-    continueBtn: "متابعة",
-    alertMsg: "سيتم تفعيل هذه الخدمة بعد ربط النظام.",
+    footerText: "نسعد بخدمتكم ونتمنى لكم إقامة سعيدة",
+    continueBtn: "إرسال الطلب",
     services: [
-      {
-        title: "خدمات الكافيه",
-        description: "تصفح المنتجات والأسعار وأرسل طلبك.",
-        detail: "اطلب مشروبك أو وجبتك المفضلة إلى غرفتك."
-      },
-      {
-        title: "خدمات الغرف",
-        description: "التنظيف والمناشف والمستلزمات.",
-        detail: "اختر الخدمة التي تحتاجها وأضف ملاحظاتك."
-      },
-      {
-        title: "خدمات المغسلة",
-        description: "خدمات الغسيل والكي.",
-        detail: "اختر نوع الخدمة والكمية المطلوبة."
-      },
-      {
-        title: "التواصل مع الاستقبال",
-        description: "نحن هنا لمساعدتك.",
-        detail: "تواصل مع الاستقبال للحصول على المساعدة."
-      },
-      {
-        title: "تقييم الإقامة",
-        description: "شاركنا رأيك في تجربتك.",
-        detail: "سيتم توجيهك إلى صفحة تقييم الفندق."
-      },
-      {
-        title: "خدمات الواي فاي",
-        description: "بيانات الاتصال بالشبكة.",
-        detail: "اسم الشبكة: ALJABRI_GUEST\nكلمة المرور: 12345678"
-      }
+      { title: "خدمات الكافيه", description: "تصفح المنتجات والأسعار وأرسل طلبك." },
+      { title: "خدمات الغرف", description: "التنظيف والمناشف والمستلزمات." },
+      { title: "خدمات المغسلة", description: "خدمات الغسيل والكي." },
+      { title: "التواصل مع الاستقبال", description: "نحن هنا لمساعدتك." },
+      { title: "تقييم الإقامة", description: "شاركنا رأيك في تجربتك." },
+      { title: "خدمات الواي فاي", description: "بيانات الاتصال بالشبكة." }
     ]
   },
   "English": {
-    dir: "ltr",
-    arrow: "→",
-    hotelName: "AL-JABRI HOTEL",
-    roomLabel: "Your Room: 305",
-    welcomeSmall: "Welcome to",
-    welcomeText: "We are delighted with your stay, how can we serve you today?",
-    servicesTag: "Our Services",
-    servicesHeading: "Services & Amenities",
+    dir: "ltr", arrow: "→", hotelName: "AL-JABRI HOTEL",
+    roomLabel: "Your Room: 305", welcomeSmall: "Welcome to",
+    welcomeText: "We are delighted with your stay. How can we serve you today?",
+    servicesTag: "Our Services", servicesHeading: "Services & Amenities",
     servicesSub: "Everything you need during your stay in one place",
     requestsTitle: "My Recent Requests",
-    requestsSub: "Your requests will appear here to track their status.",
+    requestsSub: "Your requests will appear here.",
     noRequests: "No requests",
     footerBrand: "فندق الجابري - AL-JABRI HOTEL",
-    footerText: "We are pleased to serve you and wish you a pleasant stay",
-    continueBtn: "Continue",
-    alertMsg: "This service will be activated once connected to the system.",
+    footerText: "We wish you a pleasant stay",
+    continueBtn: "Submit Request",
     services: [
-      {
-        title: "Cafe Services",
-        description: "Browse products, prices, and send your order.",
-        detail: "Order your favorite drink or meal to your room."
-      },
-      {
-        title: "Room Services",
-        description: "Housekeeping, towels, and amenities.",
-        detail: "Select the service you need and add your notes."
-      },
-      {
-        title: "Laundry Services",
-        description: "Washing and ironing services.",
-        detail: "Choose the service type and required quantity."
-      },
-      {
-        title: "Contact Reception",
-        description: "We are here to help you.",
-        detail: "Contact reception for immediate assistance."
-      },
-      {
-        title: "Rate Your Stay",
-        description: "Share your feedback on your experience.",
-        detail: "You will be directed to the hotel review page."
-      },
-      {
-        title: "Wi-Fi Services",
-        description: "Network connection details.",
-        detail: "Network Name: ALJABRI_GUEST\nPassword: 12345678"
-      }
+      { title: "Cafe Services", description: "Browse products and send your order." },
+      { title: "Room Services", description: "Housekeeping, towels, and amenities." },
+      { title: "Laundry Services", description: "Washing and ironing services." },
+      { title: "Contact Reception", description: "We are here to help you." },
+      { title: "Rate Your Stay", description: "Share your feedback." },
+      { title: "Wi-Fi Services", description: "Network connection details." }
     ]
   },
   "Français": {
-    dir: "ltr",
-    arrow: "→",
-    hotelName: "HÔTEL AL-JABRI",
-    roomLabel: "Votre Chambre : 305",
-    welcomeSmall: "Bienvenue à",
-    welcomeText: "Ravis de votre séjour, comment pouvons-nous vous aider aujourd'hui ?",
-    servicesTag: "Nos Services",
-    servicesHeading: "Services & Équipements",
-    servicesSub: "Tout ce dont vous avez besoin pendant votre séjour au même endroit",
+    dir: "ltr", arrow: "→", hotelName: "HÔTEL AL-JABRI",
+    roomLabel: "Votre Chambre : 305", welcomeSmall: "Bienvenue à",
+    welcomeText: "Ravis de votre séjour. Comment pouvons-nous vous aider ?",
+    servicesTag: "Nos Services", servicesHeading: "Services & Équipements",
+    servicesSub: "Tout ce dont vous avez besoin pendant votre séjour",
     requestsTitle: "Mes Demandes Récentes",
-    requestsSub: "Vos demandes apparaîtront ici pour suivre leur statut.",
+    requestsSub: "Vos demandes apparaîtront ici.",
     noRequests: "Aucune demande",
     footerBrand: "فندق الجابري - AL-JABRI HOTEL",
-    footerText: "Nous sommes heureux de vous servir et vous souhaitons un agréable séjour",
-    continueBtn: "Continuer",
-    alertMsg: "Ce service sera activé une fois connecté au système.",
+    footerText: "Nous vous souhaitons un agréable séjour",
+    continueBtn: "Envoyer",
     services: [
-      {
-        title: "Services Café",
-        description: "Parcourez les produits, les prix et commandez.",
-        detail: "Commandez votre boisson ou repas préféré en chambre."
-      },
-      {
-        title: "Service en Chambre",
-        description: "Ménage, serviettes et articles de toilette.",
-        detail: "Choisissez le service souhaité et ajoutez vos remarques."
-      },
-      {
-        title: "Blanchisserie",
-        description: "Services de lavage et de repassage.",
-        detail: "Choisissez le type de service et la quantité souhaitée."
-      },
-      {
-        title: "Contacter la Réception",
-        description: "Nous sommes là pour vous aider.",
-        detail: "Contactez la réception pour toute assistance."
-      },
-      {
-        title: "Évaluer le Séjour",
-        description: "Partagez votre avis sur votre expérience.",
-        detail: "Vous serez redirigé vers la page d'évaluation de l'hôtel."
-      },
-      {
-        title: "Services Wi-Fi",
-        description: "Informations de connexion réseau.",
-        detail: "Nom du réseau : ALJABRI_GUEST\nMot de passe : 12345678"
-      }
+      { title: "Services Café", description: "Consultez les produits et commandez." },
+      { title: "Service en Chambre", description: "Ménage, serviettes et articles." },
+      { title: "Blanchisserie", description: "Lavage et repassage." },
+      { title: "Contacter la Réception", description: "Nous sommes là pour vous aider." },
+      { title: "Évaluer le Séjour", description: "Partagez votre avis." },
+      { title: "Services Wi-Fi", description: "Informations de connexion." }
     ]
   },
   "Bahasa Indonesia": {
-    dir: "ltr",
-    arrow: "→",
-    hotelName: "HOTEL AL-JABRI",
-    roomLabel: "Kamar Anda: 305",
-    welcomeSmall: "Selamat datang di",
-    welcomeText: "Kami senang atas kunjungan Anda, ada yang bisa kami bantu hari ini?",
-    servicesTag: "Layanan Kami",
-    servicesHeading: "Layanan & Fasilitas",
-    servicesSub: "Semua yang Anda butuhkan selama menginap di satu tempat",
+    dir: "ltr", arrow: "→", hotelName: "HOTEL AL-JABRI",
+    roomLabel: "Kamar Anda: 305", welcomeSmall: "Selamat datang di",
+    welcomeText: "Kami senang atas kunjungan Anda. Ada yang bisa kami bantu?",
+    servicesTag: "Layanan Kami", servicesHeading: "Layanan & Fasilitas",
+    servicesSub: "Semua yang Anda butuhkan selama menginap",
     requestsTitle: "Permintaan Terakhir Saya",
-    requestsSub: "Permintaan Anda akan muncul di sini untuk melacak statusnya.",
+    requestsSub: "Permintaan Anda akan muncul di sini.",
     noRequests: "Tidak ada permintaan",
     footerBrand: "فندق الجابري - AL-JABRI HOTEL",
-    footerText: "Kami senang melayani Anda dan semoga masa inap Anda menyenangkan",
-    continueBtn: "Lanjutkan",
-    alertMsg: "Layanan ini akan diaktifkan setelah terhubung ke sistem.",
+    footerText: "Semoga masa inap Anda menyenangkan",
+    continueBtn: "Kirim Permintaan",
     services: [
-      {
-        title: "Layanan Kafe",
-        description: "Lihat produk, harga, dan kirim pesanan Anda.",
-        detail: "Pesan minuman atau makanan favorit ke kamar Anda."
-      },
-      {
-        title: "Layanan Kamar",
-        description: "Pembersihan kamar, handuk, dan perlengkapan.",
-        detail: "Pilih layanan yang Anda butuhkan dan tambahkan catatan."
-      },
-      {
-        title: "Layanan Binatu",
-        description: "Layanan cuci dan setrika.",
-        detail: "Pilih jenis layanan dan jumlah yang diperlukan."
-      },
-      {
-        title: "Hubungi Resepsionis",
-        description: "Kami siap membantu Anda.",
-        detail: "Hubungi resepsionis untuk mendapatkan bantuan."
-      },
-      {
-        title: "Beri Penilaian",
-        description: "Bagikan pendapat Anda tentang pengalaman menginap.",
-        detail: "Anda akan diarahkan ke halaman ulasan hotel."
-      },
-      {
-        title: "Layanan Wi-Fi",
-        description: "Detail koneksi jaringan.",
-        detail: "Nama Jaringan: ALJABRI_GUEST\nKata Sandi: 12345678"
-      }
+      { title: "Layanan Kafe", description: "Lihat produk dan kirim pesanan." },
+      { title: "Layanan Kamar", description: "Pembersihan, handuk, dan perlengkapan." },
+      { title: "Layanan Binatu", description: "Layanan cuci dan setrika." },
+      { title: "Hubungi Resepsionis", description: "Kami siap membantu Anda." },
+      { title: "Beri Penilaian", description: "Bagikan pendapat Anda." },
+      { title: "Layanan Wi-Fi", description: "Detail koneksi jaringan." }
     ]
   },
   "Türkçe": {
-    dir: "ltr",
-    arrow: "→",
-    hotelName: "AL-JABRI OTEL",
-    roomLabel: "Odanız: 305",
-    welcomeSmall: "Hoş geldiniz",
-    welcomeText: "Konaklamanızdan mutluluk duyuyoruz, bugün size nasıl yardımcı olabiliriz?",
-    servicesTag: "Hizmetlerimiz",
-    servicesHeading: "Hizmetler ve Olanaklar",
-    servicesSub: "Konaklamanız boyunca ihtiyacınız olan her şey tek bir yerde",
+    dir: "ltr", arrow: "→", hotelName: "AL-JABRI OTEL",
+    roomLabel: "Odanız: 305", welcomeSmall: "Hoş geldiniz",
+    welcomeText: "Konaklamanız boyunca size nasıl yardımcı olabiliriz?",
+    servicesTag: "Hizmetlerimiz", servicesHeading: "Hizmetler ve Olanaklar",
+    servicesSub: "Konaklamanız boyunca ihtiyacınız olan her şey",
     requestsTitle: "Son Taleplerim",
-    requestsSub: "Durumlarını takip etmek için talepleriniz burada görünecektir.",
+    requestsSub: "Talepleriniz burada görünecektir.",
     noRequests: "Talep yok",
     footerBrand: "فندق الجابري - AL-JABRI HOTEL",
-    footerText: "Size hizmet vermekten mutluluk duyar, iyi konaklamalar dileriz",
-    continueBtn: "Devam Et",
-    alertMsg: "Bu hizmet sisteme bağlandıktan sonra aktif edilecektir.",
+    footerText: "İyi konaklamalar dileriz",
+    continueBtn: "Gönder",
     services: [
-      {
-        title: "Kafe Hizmetleri",
-        description: "Ürünleri ve fiyatları inceleyin, siparişinizi gönderin.",
-        detail: "En sevdiğiniz içeceği veya yemeği odanıza sipariş edin."
-      },
-      {
-        title: "Oda Servisi",
-        description: "Temizlik, havlu ve oda malzemeleri.",
-        detail: "İhtiyacınız olan hizmeti seçin ve notunuzu ekleyin."
-      },
-      {
-        title: "Çamaşırhane Hizmetleri",
-        description: "Yıkama ve ütüleme hizmetleri.",
-        detail: "Hizmet türünü ve istenen miktarı seçin."
-      },
-      {
-        title: "Resepsiyon ile İletişim",
-        description: "Size yardımcı olmak için buradayız.",
-        detail: "Yardım almak için resepsiyonla iletişime geçin."
-      },
-      {
-        title: "Konaklamayı Değerlendir",
-        description: "Deneyiminiz hakkındaki görüşlerinizi paylaşın.",
-        detail: "Otel değerlendirme sayfasına yönlendirileceksiniz."
-      },
-      {
-        title: "Wi-Fi Hizmetleri",
-        description: "Ağ bağlantı bilgileri.",
-        detail: "Ağ Adı: ALJABRI_GUEST\nŞifre: 12345678"
-      }
+      { title: "Kafe Hizmetleri", description: "Ürünleri inceleyin ve sipariş verin." },
+      { title: "Oda Servisi", description: "Temizlik, havlu ve oda malzemeleri." },
+      { title: "Çamaşırhane", description: "Yıkama ve ütüleme hizmetleri." },
+      { title: "Resepsiyon ile İletişim", description: "Size yardımcı olmak için buradayız." },
+      { title: "Konaklamayı Değerlendir", description: "Görüşlerinizi paylaşın." },
+      { title: "Wi-Fi Hizmetleri", description: "Ağ bağlantı bilgileri." }
     ]
   },
   "O‘zbek": {
-    dir: "ltr",
-    arrow: "→",
-    hotelName: "AL-JABRI MEHMONXONASI",
-    roomLabel: "Xonangiz: 305",
-    welcomeSmall: "Xush kelibsiz",
-    welcomeText: "Tashrifingizdan mamnunmiz, bugun sizga qanday yordam bera olamiz?",
-    servicesTag: "Xizmatlarimiz",
-    servicesHeading: "Xizmatlar va Qulayliklar",
-    servicesSub: "Mehmonxonada bo‘lishingiz davomida kerak bo‘ladigan barcha narsa bir joyda",
+    dir: "ltr", arrow: "→", hotelName: "AL-JABRI MEHMONXONASI",
+    roomLabel: "Xonangiz: 305", welcomeSmall: "Xush kelibsiz",
+    welcomeText: "Bugun sizga qanday yordam bera olamiz?",
+    servicesTag: "Xizmatlarimiz", servicesHeading: "Xizmatlar va Qulayliklar",
+    servicesSub: "Mehmonxonada kerak bo‘ladigan barcha xizmatlar",
     requestsTitle: "So‘nggi So‘rovlarim",
-    requestsSub: "Holatini kuzatish uchun so‘rovlaringiz shu yerda ko‘rinadi.",
+    requestsSub: "So‘rovlaringiz shu yerda ko‘rinadi.",
     noRequests: "So‘rovlar yo‘q",
     footerBrand: "فندق الجابري - AL-JABRI HOTEL",
-    footerText: "Sizga xizmat ko‘rsatishdan mamnunmiz va maroqli hordiq tilaymiz",
-    continueBtn: "Davom etish",
-    alertMsg: "Ushbu xizmat tizimga ulangandan so‘ng faollashtiriladi.",
+    footerText: "Maroqli hordiq tilaymiz",
+    continueBtn: "Yuborish",
     services: [
-      {
-        title: "Kafe Xizmatlari",
-        description: "Mahsulotlar va narxlarni ko‘ring hamda buyurtma bering.",
-        detail: "Sevimli ichimlik yoki taomingizni xonangizga buyurtma qiling."
-      },
-      {
-        title: "Xona Xizmatlari",
-        description: "Tozalash, sochiqlar va zarur jihozlar.",
-        detail: "Kerakli xizmatni tanlang va izohingizni qo‘shing."
-      },
-      {
-        title: "Kir Yuvish Xizmati",
-        description: "Kir yuvish va dazmollash xizmatlari.",
-        detail: "Xizmat turini va kerakli miqdorni tanlang."
-      },
-      {
-        title: "Qabulxona bilan Aloqa",
-        description: "Biz sizga yordam berishga tayyormiz.",
-        detail: "Yordam olish uchun qabulxona bilan bog‘laning."
-      },
-      {
-        title: "Tashrifni Baholash",
-        description: "Taassurotlaringiz haqida fikringizni bildiring.",
-        detail: "Siz mehmonxonani baholash sahifasiga yo‘naltirilasiz."
-      },
-      {
-        title: "Wi-Fi Xizmatlari",
-        description: "Tarmoqqa ulanish ma’lumotlari.",
-        detail: "Tarmoq nomi: ALJABRI_GUEST\nParol: 12345678"
-      }
+      { title: "Kafe Xizmatlari", description: "Mahsulotlarni ko‘ring va buyurtma bering." },
+      { title: "Xona Xizmatlari", description: "Tozalash, sochiqlar va jihozlar." },
+      { title: "Kir Yuvish Xizmati", description: "Kir yuvish va dazmollash." },
+      { title: "Qabulxona bilan Aloqa", description: "Biz sizga yordam beramiz." },
+      { title: "Tashrifni Baholash", description: "Fikringizni bildiring." },
+      { title: "Wi-Fi Xizmatlari", description: "Tarmoqqa ulanish ma’lumotlari." }
     ]
   }
+};
+
+const inputStyle = {
+  width: "100%",
+  padding: "12px",
+  border: "1px solid #e5dfd2",
+  borderRadius: "9px",
+  marginTop: "6px",
+  marginBottom: "14px",
+  fontSize: "15px",
+  background: "#fff",
+  color: "#333",
+  boxSizing: "border-box"
+};
+
+const actionStyle = {
+  background: "#C5A059",
+  color: "#fff",
+  border: "none",
+  borderRadius: "9px",
+  padding: "11px 18px",
+  cursor: "pointer",
+  fontSize: "15px"
 };
 
 export default function Home() {
   const [selectedIndex, setSelectedIndex] = useState(null);
   const [language, setLanguage] = useState("العربية");
+  const [roomNumber, setRoomNumber] = useState("305");
+
+  const [apiServices, setApiServices] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState("");
+
+  const [cart, setCart] = useState({});
+  const [cafeNotes, setCafeNotes] = useState("");
+  const [requestChoice, setRequestChoice] = useState("");
+  const [requestDetails, setRequestDetails] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState("");
+  const [recentRequests, setRecentRequests] = useState([]);
+  const [rating, setRating] = useState(0);
+const [reviewComment, setReviewComment] = useState("");[]
 
   const t = translations[language] || translations["العربية"];
   const selectedService = selectedIndex !== null ? t.services[selectedIndex] : null;
+
+  useEffect(() => {
+    async function fetchServices() {
+      try {
+        const response = await fetch(`${API}/services`);
+        if (!response.ok) throw new Error("Failed to fetch services");
+        const data = await response.json();
+        setApiServices(data.data || []);
+      } catch (error) {
+        console.error(error);
+        setApiError("تعذر تحميل منتجات الكافيه. تأكدي من تشغيل Laravel.");
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchServices();
+  }, []);
+
+  function changeQuantity(id, amount) {
+    setCart((current) => {
+      const next = { ...current };
+      const quantity = (next[id] || 0) + amount;
+      if (quantity <= 0) delete next[id];
+      else next[id] = quantity;
+      return next;
+    });
+  }
+
+  const cartItems = apiServices
+    .filter((item) => item.category === "cafe" && cart[item.id])
+    .map((item) => ({ ...item, quantity: cart[item.id] }));
+
+  const cartTotal = cartItems.reduce(
+    (sum, item) => sum + Number(item.price) * item.quantity,
+    0
+  );
+
+  async function sendCafeOrder() {
+    if (!cartItems.length) {
+      setFeedback("أضيفي منتجًا واحدًا على الأقل إلى السلة.");
+      return;
+    }
+
+    setBusy(true);
+    setFeedback("");
+
+    try {
+      const response = await fetch(`${API}/orders`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          room_number: roomNumber,
+          department: "cafe",
+          items: cartItems.map((item) => ({
+            name: item.name,
+            quantity: item.quantity
+          })),
+          notes: cafeNotes
+        })
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.message || "تعذر إرسال الطلب");
+      }
+
+      setRecentRequests((items) => [
+        { title: "طلب الكافيه", details: `الإجمالي: ${cartTotal} ر.س`, status: "تم الإرسال" },
+        ...items
+      ]);
+      setCart({});
+      setCafeNotes("");
+      setFeedback("تم إرسال طلبك بنجاح.");
+    } catch (error) {
+      setFeedback(error.message || "حدث خطأ أثناء إرسال الطلب.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendGeneralRequest(serviceName, details) {
+  if (!details.trim()) {
+    setFeedback("فضلاً اكتبي تفاصيل الطلب.");
+    return;
+  }
+
+  setBusy(true);
+  setFeedback("");
+
+  try {
+    const response = await fetch(`${API}/requests`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        room_number: roomNumber,
+        service: serviceName,
+        details
+      })
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.message || "تعذر إرسال الطلب");
+    }
+
+    setRecentRequests((items) => [
+      { title: serviceName, details, status: "تم الإرسال" },
+      ...items
+    ]);
+    setRequestChoice("");
+    setRequestDetails("");
+    setFeedback("تم إرسال طلبك بنجاح.");
+  } catch (error) {
+    setFeedback(error.message || "حدث خطأ أثناء إرسال الطلب.");
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function sendReview() {
+  if (!rating) {
+    setFeedback("فضلاً اختاري عدد النجوم.");
+    return;
+  }
+
+  setBusy(true);
+  setFeedback("");
+
+  try {
+    const response = await fetch(`${API}/reviews`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json"
+      },
+      body: JSON.stringify({
+        room_number: roomNumber,
+        rating: rating,
+        comment: reviewComment
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "تعذر إرسال التقييم");
+    }
+
+    setFeedback("تم إرسال تقييمك بنجاح، شكرًا لك.");
+    setRating(0);
+    setReviewComment("");
+  } catch (error) {
+    setFeedback(error.message || "حدث خطأ أثناء إرسال التقييم.");
+  } finally {
+    setBusy(false);
+  }
+}
+
+function openService(index) {
+  setSelectedIndex(index);
+  setFeedback("");
+  setRequestChoice("");
+  setRequestDetails("");
+}
+
+  function closeModal() {
+    setSelectedIndex(null);
+    setFeedback("");
+  }
 
   return (
     <main dir={t.dir}>
@@ -396,7 +438,7 @@ export default function Home() {
             <button
               className="service-card"
               key={index}
-              onClick={() => setSelectedIndex(index)}
+              onClick={() => openService(index)}
             >
               <span className="service-icon">{serviceIcons[index]}</span>
               <h3>{service.title}</h3>
@@ -411,8 +453,17 @@ export default function Home() {
         <div>
           <h3>{t.requestsTitle}</h3>
           <p>{t.requestsSub}</p>
+          {recentRequests.map((request, index) => (
+            <div key={index} style={{ padding: "9px 0", borderBottom: "1px solid #eee" }}>
+              <strong>{request.title}</strong>
+              <p style={{ margin: "4px 0", fontSize: "13px" }}>{request.details}</p>
+              <span style={{ color: "#54835c", fontSize: "12px" }}>{request.status}</span>
+            </div>
+          ))}
         </div>
-        <span className="request-status">{t.noRequests}</span>
+        {!recentRequests.length && (
+          <span className="request-status">{t.noRequests}</span>
+        )}
       </section>
 
       <footer>
@@ -421,28 +472,316 @@ export default function Home() {
       </footer>
 
       {selectedService && (
-        <div className="modal-overlay" onClick={() => setSelectedIndex(null)}>
-          <div
-            className="modal"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              className="close-button"
-              onClick={() => setSelectedIndex(null)}
-            >
-              ✕
-            </button>
+        <div className="modal-overlay" onClick={closeModal}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <button className="close-button" onClick={closeModal}>✕</button>
 
             <div className="modal-icon">{serviceIcons[selectedIndex]}</div>
             <h2>{selectedService.title}</h2>
-            <p style={{ whiteSpace: "pre-line" }}>{selectedService.detail}</p>
 
-            <button
-              className="main-button"
-              onClick={() => alert(t.alertMsg)}
-            >
-              {t.continueBtn}
-            </button>
+            <div style={{ width: "100%", textAlign: "right" }}>
+              <label style={{ display: "block", marginBottom: "5px" }}>
+                رقم الغرفة
+              </label>
+              <input
+                style={inputStyle}
+                value={roomNumber}
+                onChange={(e) => setRoomNumber(e.target.value)}
+                maxLength={10}
+                placeholder="305"
+              />
+
+              {selectedIndex === 0 && (
+                <>
+                  <h3 style={{ marginBottom: "12px" }}>قائمة منتجات الكافيه</h3>
+
+                  {loading && <p>جاري تحميل المنتجات...</p>}
+                  {apiError && <p style={{ color: "red" }}>{apiError}</p>}
+
+                  {!loading && !apiError && apiServices.filter((item) => item.category === "cafe").length === 0 && (
+                    <p>لا توجد منتجات متاحة حاليًا.</p>
+                  )}
+
+                  {apiServices
+                   .filter((item) => item.category === "cafe" && Number(item.is_active) === 1)
+                    .map((item) => (
+                      <div
+                        key={item.id}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: "10px",
+                          padding: "12px",
+                          marginBottom: "8px",
+                          border: "1px solid #e5dfd2",
+                          borderRadius: "10px"
+                        }}
+                      >
+                        <div>
+                          <strong>{item.name}</strong>
+                          <div style={{ color: "#9b7b42", marginTop: "4px" }}>
+                            {item.price} ر.س
+                          </div>
+                        </div>
+                        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                          <button style={actionStyle} onClick={() => changeQuantity(item.id, -1)}>−</button>
+                          <strong>{cart[item.id] || 0}</strong>
+                          <button style={actionStyle} onClick={() => changeQuantity(item.id, 1)}>+</button>
+                        </div>
+                      </div>
+                    ))}
+
+                  <h3 style={{ marginTop: "20px" }}>سلة الطلب</h3>
+                  {!cartItems.length && <p style={{ color: "#888" }}>السلة فارغة، أضيفي المنتجات المطلوبة.</p>}
+
+                  {cartItems.map((item) => (
+                    <div key={item.id} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0" }}>
+                      <span>{item.name} × {item.quantity}</span>
+                      <strong>{Number(item.price) * item.quantity} ر.س</strong>
+                    </div>
+                  ))}
+
+                  <div style={{ borderTop: "1px solid #ddd", paddingTop: "12px", marginTop: "10px" }}>
+                    <strong>الإجمالي: {cartTotal.toFixed(2)} ر.س</strong>
+                  </div>
+
+                  <label style={{ display: "block", marginTop: "15px" }}>ملاحظات إضافية</label>
+                  <textarea
+                    style={{ ...inputStyle, minHeight: "75px" }}
+                    value={cafeNotes}
+                    onChange={(e) => setCafeNotes(e.target.value)}
+                    placeholder="أي ملاحظات على الطلب..."
+                  />
+
+                  <button className="main-button" style={{ width: "100%" }} disabled={busy} onClick={sendCafeOrder}>
+                    {busy ? "جاري الإرسال..." : "تأكيد وإرسال الطلب"}
+                  </button>
+                </>
+              )}
+
+              {selectedIndex === 1 && (
+                <>
+                  <p>اختاري الخدمة التي تحتاجينها:</p>
+                  <select style={inputStyle} value={requestChoice} onChange={(e) => setRequestChoice(e.target.value)}>
+                    <option value="">اختيار الخدمة</option>
+                    <option value="تنظيف الغرفة">تنظيف الغرفة</option>
+                    <option value="طلب مناشف إضافية">مناشف إضافية</option>
+                    <option value="طلب مستلزمات">مستلزمات إضافية</option>
+                    <option value="ترتيب السرير">ترتيب السرير</option>
+                    <option value="طلب آخر">طلب آخر</option>
+                  </select>
+                  <label>تفاصيل الطلب</label>
+                  <textarea
+                    style={{ ...inputStyle, minHeight: "90px" }}
+                    value={requestDetails}
+                    onChange={(e) => setRequestDetails(e.target.value)}
+                    placeholder="اكتبي أي تفاصيل إضافية..."
+                  />
+                  <button
+                    className="main-button"
+                    style={{ width: "100%" }}
+                    disabled={busy || !requestChoice}
+                    onClick={() => sendGeneralRequest("room_service", `${requestChoice}: ${requestDetails}`)}
+                  >
+                    {busy ? "جاري الإرسال..." : "إرسال الطلب"}
+                  </button>
+                </>
+              )}
+
+              {selectedIndex === 2 && (
+                <>
+                  <p>اختاري خدمة المغسلة:</p>
+                  <select style={inputStyle} value={requestChoice} onChange={(e) => setRequestChoice(e.target.value)}>
+                    <option value="">اختيار الخدمة</option>
+                    <option value="غسيل ملابس">غسيل ملابس</option>
+                    <option value="كي الملابس">كي الملابس</option>
+                    <option value="غسيل وكي">غسيل وكي</option>
+                  </select>
+                  <label>عدد القطع والتفاصيل</label>
+                  <textarea
+                    style={{ ...inputStyle, minHeight: "90px" }}
+                    value={requestDetails}
+                    onChange={(e) => setRequestDetails(e.target.value)}
+                    placeholder="مثال: 3 قمصان وقطعتان..."
+                  />
+                  <button
+                    className="main-button"
+                    style={{ width: "100%" }}
+                    disabled={busy || !requestChoice}
+                    onClick={() => sendGeneralRequest("laundry", `${requestChoice}: ${requestDetails}`)}
+                  >
+                    {busy ? "جاري الإرسال..." : "إرسال طلب المغسلة"}
+                  </button>
+                </>
+              )}
+
+              {selectedIndex === 3 && (
+  <>
+    <p>كيف يمكن لفريق الاستقبال مساعدتك؟</p>
+
+    <a
+      href="tel:0500000000"
+      className="main-button"
+      style={{
+        display: "block",
+        textAlign: "center",
+        textDecoration: "none",
+        width: "100%",
+        boxSizing: "border-box",
+        marginBottom: "18px"
+      }}
+    >
+      ☎ اتصال بالاستقبال
+    </a>
+
+    <p>أو أرسلي طلبك من هنا:</p>
+
+    <select
+      style={inputStyle}
+      value={requestChoice}
+      onChange={(e) => setRequestChoice(e.target.value)}
+    >
+      <option value="">اختيار نوع المساعدة</option>
+      <option value="استفسار">استفسار</option>
+      <option value="مساعدة داخل الغرفة">مساعدة داخل الغرفة</option>
+      <option value="مشكلة في الغرفة">الإبلاغ عن مشكلة</option>
+      <option value="طلب آخر">طلب آخر</option>
+    </select>
+
+    <label>اكتبي رسالتك</label>
+    <textarea
+      style={{ ...inputStyle, minHeight: "90px" }}
+      value={requestDetails}
+      onChange={(e) => setRequestDetails(e.target.value)}
+      placeholder="كيف يمكننا مساعدتك؟"
+    />
+
+    <button
+      className="main-button"
+      style={{ width: "100%" }}
+      disabled={busy || !requestChoice}
+      onClick={() =>
+        sendGeneralRequest(
+          "reception",
+          `${requestChoice}: ${requestDetails}`
+        )
+      }
+    >
+      {busy ? "جاري الإرسال..." : "إرسال إلى الاستقبال"}
+    </button>
+  </>
+)}
+
+              {selectedIndex === 4 && (
+  <div style={{ textAlign: "center", padding: "15px" }}>
+    <p>نسعد بتقييمك لإقامتك في فندق الجابري</p>
+
+    <h3 style={{ marginTop: "20px" }}>كيف تقيّم إقامتك؟</h3>
+
+    <div style={{
+      display: "flex",
+      justifyContent: "center",
+      gap: "8px",
+      margin: "15px 0"
+    }}>
+      {[1, 2, 3, 4, 5].map((star) => (
+        <button
+          key={star}
+          type="button"
+          onClick={() => setRating(star)}
+          style={{
+            background: "none",
+            border: "none",
+            cursor: "pointer",
+            fontSize: "35px",
+            color: star <= rating ? "#C5A059" : "#ddd"
+          }}
+        >
+          ★
+        </button>
+      ))}
+    </div>
+
+    <p style={{ color: "#888" }}>
+      {rating ? `تقييمك: ${rating} من 5` : "اختاري عدد النجوم"}
+    </p>
+
+    <label style={{ display: "block", textAlign: "right" }}>
+      تعليقك (اختياري)
+    </label>
+
+    <textarea
+      style={{ ...inputStyle, minHeight: "90px" }}
+      value={reviewComment}
+      onChange={(e) => setReviewComment(e.target.value)}
+      placeholder="شاركونا رأيكم في الإقامة..."
+    />
+
+    <button
+      className="main-button"
+      style={{ width: "100%", marginBottom: "15px" }}
+      disabled={busy}
+      onClick={sendReview}
+    >
+      {busy ? "جاري الإرسال..." : "إرسال التقييم"}
+    </button>
+
+    <div style={{ borderTop: "1px solid #eee", paddingTop: "15px" }}>
+      <p style={{ color: "#888" }}>
+        ويمكنك أيضًا تقييم الفندق عبر Google Maps
+      </p>
+
+      <a
+        href="https://maps.app.goo.gl/NQ8TjH2LwRvvd9a39?g_st=ic"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="main-button"
+        style={{
+          display: "block",
+          textDecoration: "none",
+          textAlign: "center",
+          width: "100%",
+          boxSizing: "border-box"
+        }}
+      >
+        قيّم إقامتك على Google Maps
+      </a>
+    </div>
+  </div>
+)}
+
+              {selectedIndex === 5 && (
+                <div style={{ textAlign: "center", padding: "15px" }}>
+                  <h3>بيانات شبكة Wi-Fi</h3>
+                  <p style={{ marginTop: "15px" }}>اسم الشبكة</p>
+                  <strong style={{ fontSize: "18px" }}>ALJABRI_GUEST</strong>
+                  <p style={{ marginTop: "18px" }}>كلمة المرور</p>
+                  <strong style={{ fontSize: "18px" }}>12345678</strong>
+                  <button
+                    style={{ ...actionStyle, display: "block", margin: "20px auto 0" }}
+                    onClick={() => {
+                      navigator.clipboard?.writeText("12345678");
+                      setFeedback("تم نسخ كلمة المرور.");
+                    }}
+                  >
+                    نسخ كلمة المرور
+                  </button>
+                </div>
+              )}
+
+              {feedback && (
+                <p style={{
+                  marginTop: "15px",
+                  padding: "12px",
+                  borderRadius: "8px",
+                  background: feedback.includes("بنجاح") || feedback.includes("نسخ") ? "#edf7ed" : "#fff2ed",
+                  color: feedback.includes("بنجاح") || feedback.includes("نسخ") ? "#28733b" : "#a33"
+                }}>
+                  {feedback}
+                </p>
+              )}
+            </div>
           </div>
         </div>
       )}
