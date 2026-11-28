@@ -77,62 +77,187 @@ export default function AdminPage() {
   const [orders, setOrders] = useState([]);
   const [services, setServices] = useState([]);
   const [rooms, setRooms] = useState([]);
-const [roomQr, setRoomQr] = useState("");
-const [loadingQrId, setLoadingQrId] = useState(null);
-const [qrRoomId, setQrRoomId] = useState(null);
+  const [roomQr, setRoomQr] = useState("");
+  const [loadingQrId, setLoadingQrId] = useState(null);
+  const [qrRoomId, setQrRoomId] = useState(null);
+  const [qrError, setQrError] = useState("");
+  const [qrDebug, setQrDebug] = useState("");
 
   const [reviews, setReviews] = useState([]);
-const [loadingReviews, setLoadingReviews] = useState(false);
+  const [loadingReviews, setLoadingReviews] = useState(false);
 
   const [filter, setFilter] = useState("الكل");
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("");
 
   const [token, setToken] = useState("");
- const generateRoomQr = async (roomId) => {
-  try {
-    setLoadingQrId(roomId);
-    setQrRoomId(roomId);
-    setRoomQr("");
 
-    const response = await fetch(`${API_URL}/rooms/${roomId}/qr`, {
-      headers: {
-        Accept: "image/png",
-        Authorization: `Bearer ${token}`,
-      },
+  const blobToDataUrl = (blob) =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("تعذر قراءة صورة QR."));
+      reader.readAsDataURL(blob);
     });
 
-    if (!response.ok) {
-      throw new Error("تعذر إصدار QR Code.");
+  const svgToDataUrl = (raw) => {
+    const svgStart = raw.indexOf("<svg");
+    let svg = svgStart > 0 ? raw.slice(svgStart) : raw;
+    if (!/xmlns\s*=/.test(svg)) {
+      svg = svg.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
     }
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  };
 
-    const imageBlob = await response.blob();
-    console.log("QR response:", response.status, imageBlob.type, imageBlob.size);
-
-    if (!imageBlob.type.includes("image/png")) {
-      throw new Error("الخادم لم يرجع صورة QR صحيحة.");
+  const findPngSignature = (bytes) => {
+    const limit = Math.min(bytes.length - 8, 64);
+    for (let i = 0; i <= limit; i++) {
+      if (
+        bytes[i] === 0x89 &&
+        bytes[i + 1] === 0x50 &&
+        bytes[i + 2] === 0x4e &&
+        bytes[i + 3] === 0x47 &&
+        bytes[i + 4] === 0x0d &&
+        bytes[i + 5] === 0x0a &&
+        bytes[i + 6] === 0x1a &&
+        bytes[i + 7] === 0x0a
+      ) {
+        return i;
+      }
     }
+    return -1;
+  };
 
-    const reader = new FileReader();
+  const generateRoomQr = async (roomId) => {
+    try {
+      setLoadingQrId(roomId);
+      setQrRoomId(roomId);
+      setQrError("");
+      setQrDebug("");
+      setApiError("");
+      setRoomQr("");
 
-    reader.onloadend = () => {
-  console.log("QR data URL:", String(reader.result).slice(0, 50));
-  setRoomQr(reader.result);
-};
+      const response = await fetch(`${API_URL}/rooms/${roomId}/qr`, {
+        headers: {
+          Accept: "image/png, image/svg+xml, application/json, */*",
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
-    reader.onerror = () => {
-  console.log("QR FileReader Error:", reader.error);
-  setApiError("تعذر قراءة صورة QR.");
-};
+      const contentType = (
+        response.headers.get("content-type") || ""
+      ).toLowerCase();
 
-    reader.readAsDataURL(imageBlob);
+      if (!response.ok) {
+        let message = `تعذر إصدار QR Code (HTTP ${response.status}).`;
+        try {
+          if (contentType.includes("application/json")) {
+            const errJson = await response.json();
+            if (errJson?.message) message = errJson.message;
+          }
+        } catch {}
+        throw new Error(message);
+      }
 
-  } catch (error) {
-    setApiError(error.message || "حدث خطأ أثناء إصدار QR.");
-  } finally {
-    setLoadingQrId(null);
-  }
-};
+      const buffer = await response.arrayBuffer();
+      if (!buffer.byteLength) {
+        throw new Error("الخادم أرجع صورة QR فارغة.");
+      }
+
+      const bytes = new Uint8Array(buffer);
+      const hexHead = Array.from(bytes.slice(0, 12))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join(" ");
+      const text = new TextDecoder().decode(buffer).trim();
+      const debugInfo = `type=${contentType || "none"}, bytes=${buffer.byteLength}, hex=${hexHead}, text=${text.slice(0, 80)}`;
+      setQrDebug(debugInfo);
+      console.log("QR debug:", debugInfo);
+
+      const pngOffset = findPngSignature(bytes);
+      if (pngOffset !== -1) {
+        const pngSlice = pngOffset === 0 ? buffer : buffer.slice(pngOffset);
+        const dataUrl = await blobToDataUrl(
+          new Blob([pngSlice], { type: "image/png" })
+        );
+        setRoomQr(dataUrl);
+        return;
+      }
+
+      const isJpeg =
+        bytes.length >= 3 &&
+        bytes[0] === 0xff &&
+        bytes[1] === 0xd8 &&
+        bytes[2] === 0xff;
+      if (isJpeg) {
+        const dataUrl = await blobToDataUrl(
+          new Blob([buffer], { type: "image/jpeg" })
+        );
+        setRoomQr(dataUrl);
+        return;
+      }
+
+      if (text.includes("<svg")) {
+        setRoomQr(svgToDataUrl(text));
+        return;
+      }
+
+      if (text.startsWith("data:image/")) {
+        setRoomQr(text);
+        return;
+      }
+
+      if (text.startsWith("iVBORw0KGgo")) {
+        setRoomQr(`data:image/png;base64,${text}`);
+        return;
+      }
+
+      if (
+        contentType.includes("application/json") ||
+        text.startsWith("{") ||
+        text.startsWith("[")
+      ) {
+        const json = JSON.parse(text);
+        const payload = json?.data ?? json;
+        const candidate =
+          typeof payload === "string"
+            ? payload
+            : payload?.qr ||
+              payload?.qr_code ||
+              payload?.qrcode ||
+              payload?.svg ||
+              payload?.image ||
+              payload?.qr_url ||
+              "";
+
+        if (typeof candidate === "string" && candidate.trim()) {
+          const val = candidate.trim();
+          if (val.includes("<svg")) {
+            setRoomQr(svgToDataUrl(val));
+            return;
+          }
+          if (
+            val.startsWith("data:image/") ||
+            val.startsWith("http://") ||
+            val.startsWith("https://") ||
+            val.startsWith("/")
+          ) {
+            setRoomQr(val);
+            return;
+          }
+          setRoomQr(`data:image/png;base64,${val}`);
+          return;
+        }
+      }
+
+      throw new Error(`الخادم لم يرجع صورة QR صالحة (${debugInfo})`);
+    } catch (error) {
+      const msg = error.message || "حدث خطأ أثناء إصدار QR.";
+      setQrError(msg);
+      setApiError(msg);
+    } finally {
+      setLoadingQrId(null);
+    }
+  };
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -1202,14 +1327,30 @@ getRooms();
 </button>
 
 {qrRoomId === room.id && roomQr && (
-  <div style={{ textAlign: "center" }}>
+  <div
+    style={{
+      textAlign: "center",
+      flexShrink: 0,
+      background: "#fff",
+      padding: 8,
+      borderRadius: 10,
+      border: "1px solid #ece9e2",
+    }}
+  >
     <img
       src={roomQr}
       alt={`QR Code للغرفة ${room.room_number}`}
-      style={{ width: 130, height: 130 }}
+      style={{ width: 130, height: 130, display: "block", margin: "0 auto" }}
+      onError={() =>
+        setQrError(`تعذر عرض صورة QR (${qrDebug || "تنسيق الصورة غير صالح"}).`)
+      }
     />
-    <p>QR الغرفة {room.room_number}</p>
+    <p style={{ margin: "6px 0 0", fontSize: 11 }}>QR الغرفة {room.room_number}</p>
   </div>
+)}
+
+{qrRoomId === room.id && qrError && (
+  <span style={{ color: "#b42318", fontSize: 12 }}>{qrError}</span>
 )}
           </div>
         ))}
