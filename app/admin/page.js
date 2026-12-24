@@ -28,6 +28,9 @@ function formatOrder(order) {
 
   return {
     id: String(order.id),
+    key: `order-${order.id}`,
+    apiId: order.id,
+    type: "order",
     room: order.room_number,
     guest: `النزيل — غرفة ${order.room_number}`,
     item: items.length
@@ -36,8 +39,31 @@ function formatOrder(order) {
     time: order.created_at
       ? new Date(order.created_at).toLocaleString("ar-SA")
       : "",
+    createdAt: order.created_at || "",
     total: Number(order.total_price || 0),
     status: statusFromApi[order.status] || "جديد",
+    reference: `JG-${String(order.id).padStart(4, "0")}`,
+  };
+}
+
+function formatGuestRequest(request) {
+  const details = request.details ? ` — ${request.details}` : "";
+
+  return {
+    id: String(request.id),
+    key: `request-${request.id}`,
+    apiId: request.id,
+    type: "request",
+    room: request.room_number,
+    guest: `النزيل — غرفة ${request.room_number}`,
+    item: `${request.service || "طلب خدمة"}${details}`,
+    time: request.created_at
+      ? new Date(request.created_at).toLocaleString("ar-SA")
+      : "",
+    createdAt: request.created_at || "",
+    total: 0,
+    status: statusFromApi[request.status] || "جديد",
+    reference: `JR-${String(request.id).padStart(4, "0")}`,
   };
 }
 
@@ -75,6 +101,8 @@ function displayPrice(price) {
 export default function AdminPage() {
   const [section, setSection] = useState("overview");
   const [orders, setOrders] = useState([]);
+  const [notifications, setNotifications] = useState([]);
+const [showNotifications, setShowNotifications] = useState(false);
   const [services, setServices] = useState([]);
   const [rooms, setRooms] = useState([]);
   const [roomQr, setRoomQr] = useState("");
@@ -84,7 +112,10 @@ export default function AdminPage() {
   const [qrDebug, setQrDebug] = useState("");
 
   const [reviews, setReviews] = useState([]);
-  const [loadingReviews, setLoadingReviews] = useState(false);
+const [loadingReviews, setLoadingReviews] = useState(false);
+
+const [googleReviewUrl, setGoogleReviewUrl] = useState("");
+const [savingReviewUrl, setSavingReviewUrl] = useState(false);
 
   const [filter, setFilter] = useState("الكل");
   const [query, setQuery] = useState("");
@@ -284,7 +315,7 @@ export default function AdminPage() {
     if (savedToken) setToken(savedToken);
   }, []);
 
-  // جلب الطلبات من Laravel
+  // جلب طلبات الكافيه/المغسلة وطلبات الخدمات من Laravel
   useEffect(() => {
     if (!token) return;
 
@@ -295,14 +326,22 @@ export default function AdminPage() {
       setApiError("");
 
       try {
-        const response = await fetch(`${API_URL}/orders`, {
-          headers: {
-            Accept: "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-        });
+        const headers = {
+          Accept: "application/json",
+          Authorization: `Bearer ${token}`,
+        };
 
-        if (response.status === 401 || response.status === 403) {
+        const [ordersResponse, requestsResponse] = await Promise.all([
+          fetch(`${API_URL}/orders`, { headers }),
+          fetch(`${API_URL}/requests`, { headers }),
+        ]);
+
+        if (
+          ordersResponse.status === 401 ||
+          ordersResponse.status === 403 ||
+          requestsResponse.status === 401 ||
+          requestsResponse.status === 403
+        ) {
           localStorage.removeItem("aljabri_admin_token");
 
           if (!cancelled) {
@@ -312,14 +351,26 @@ export default function AdminPage() {
           return;
         }
 
-        if (!response.ok) {
+        if (!ordersResponse.ok || !requestsResponse.ok) {
           throw new Error("تعذر تحميل الطلبات من الخادم.");
         }
 
-        const result = await response.json();
+        const [ordersResult, requestsResult] = await Promise.all([
+          ordersResponse.json(),
+          requestsResponse.json(),
+        ]);
+
+        const allOrders = [
+          ...(ordersResult.data || []).map(formatOrder),
+          ...(requestsResult.data || []).map(formatGuestRequest),
+        ].sort(
+          (a, b) =>
+            new Date(b.createdAt || 0).getTime() -
+            new Date(a.createdAt || 0).getTime()
+        );
 
         if (!cancelled) {
-          setOrders((result.data || []).map(formatOrder));
+          setOrders(allOrders);
         }
       } catch (error) {
         if (!cancelled) {
@@ -338,47 +389,29 @@ export default function AdminPage() {
   }, [token]);
 
     // جلب التقييمات من قاعدة بيانات Laravel
-  useEffect(() => {
-    if (!token) return;
+ useEffect(() => {
+  if (!token) return;
 
-    let cancelled = false;
+  const fetchReviewSettings = async () => {
+    try {
+      const response = await fetch(`${API_URL}/review-settings`, {
+        headers: {
+          Accept: "application/json",
+        },
+      });
 
-    async function getReviews() {
-      setLoadingReviews(true);
+      const result = await response.json();
 
-      try {
-        const response = await fetch(`${API_URL}/reviews`, {
-          headers: {
-            Accept: "application/json",
-          },
-        });
-
-        if (!response.ok) {
-          throw new Error("تعذر تحميل تقييمات النزلاء.");
-        }
-
-        const result = await response.json();
-
-        if (!cancelled) {
-          setReviews(result.data || []);
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setApiError(error.message || "حدث خطأ أثناء تحميل التقييمات.");
-        }
-      } finally {
-        if (!cancelled) {
-          setLoadingReviews(false);
-        }
+      if (response.ok) {
+        setGoogleReviewUrl(result.data?.google_review_url || "");
       }
+    } catch (error) {
+      console.error("Error fetching review settings:", error);
     }
+  };
 
-    getReviews();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [token]);
+  fetchReviewSettings();
+}, [token]);
 
   // جلب الخدمات من قاعدة بيانات Laravel
   useEffect(() => {
@@ -505,34 +538,39 @@ getRooms();
       orders.filter(
         (order) =>
           (filter === "الكل" || order.status === filter) &&
-          `${order.id} ${order.room} ${order.item}`.includes(query.trim())
+          `${order.id} ${order.reference} ${order.room} ${order.guest} ${order.item}`.includes(query.trim())
       ),
     [orders, filter, query]
   );
 
-  // تحديث حالة الطلب
-  async function updateStatus(id, status) {
-    setSavingId(id);
+  // تحديث حالة الطلب في مساره الصحيح حسب نوعه
+  async function updateStatus(order, status) {
+    const savingKey = order.key;
+    setSavingId(savingKey);
     setNotice("");
 
     try {
-      const response = await fetch(`${API_URL}/orders/${id}`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ status: statusToApi[status] }),
-      });
+      const endpoint = order.type === "request" ? "requests" : "orders";
+      const response = await fetch(
+        `${API_URL}/${endpoint}/${order.apiId}`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ status: statusToApi[status] }),
+        }
+      );
 
       if (!response.ok) {
         throw new Error("لم نتمكن من تحديث حالة الطلب.");
       }
 
       setOrders((current) =>
-        current.map((order) =>
-          order.id === id ? { ...order, status } : order
+        current.map((item) =>
+          item.key === savingKey ? { ...item, status } : item
         )
       );
 
@@ -669,6 +707,41 @@ getRooms();
       setSavingServiceId(null);
     }
   }
+
+  const handleSaveReviewUrl = async () => {
+  if (!googleReviewUrl.trim()) {
+    setNotice("فضلاً أدخلي رابط تقييم Google");
+    return;
+  }
+
+  setSavingReviewUrl(true);
+
+  try {
+    const response = await fetch(`${API_URL}/review-settings`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        google_review_url: googleReviewUrl.trim(),
+      }),
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.message || "تعذر حفظ الرابط");
+    }
+
+    setNotice("تم حفظ رابط تقييم Google بنجاح");
+  } catch (error) {
+    setNotice(error.message || "حدث خطأ أثناء حفظ الرابط");
+  } finally {
+    setSavingReviewUrl(false);
+  }
+};
 
   const nav = [
   ["overview", "نظرة عامة", "⌂"],
@@ -1372,6 +1445,30 @@ getRooms();
       </span>
     </div>
 
+<div className={styles.panelHead}>
+  <div>
+    <h3>رابط تقييم Google</h3>
+    <p>أضيفي الرابط الذي سيستخدمه النزلاء لتقييم الفندق</p>
+  </div>
+</div>
+
+<div style={{ display: "flex", gap: "10px", marginBottom: "20px" }}>
+  <input
+    type="url"
+    value={googleReviewUrl}
+    onChange={(e) => setGoogleReviewUrl(e.target.value)}
+    placeholder="https://..."
+    style={{ flex: 1, padding: "10px" }}
+  />
+
+  <button
+    onClick={handleSaveReviewUrl}
+    disabled={savingReviewUrl}
+  >
+    {savingReviewUrl ? "جارٍ الحفظ..." : "حفظ الرابط"}
+  </button>
+</div>
+
     <div className={styles.reviewSummary}>
       <strong>
         {reviews.length
@@ -1399,14 +1496,22 @@ getRooms();
           <div className={styles.reviewAvatar}>ن</div>
 
           <div className={styles.reviewBody}>
-            <strong>نزيل — غرفة {review.room_number}</strong>
-            <p>{review.comment || "لم يضف النزيل تعليقًا."}</p>
-            <span>
-              {review.created_at
-                ? new Date(review.created_at).toLocaleDateString("ar-SA")
-                : ""}
-            </span>
-          </div>
+  <strong>
+    {review.reviewer_name || "نزيل"} — غرفة {review.room_number}
+  </strong>
+
+  {review.source === "google" && (
+  <span className={styles.googleBadge}> Google Maps </span>
+)}
+
+  <p>{review.comment || "لم يضف النزيل تعليقًا."}</p>
+
+  <span>
+    {review.created_at
+      ? new Date(review.created_at).toLocaleDateString("ar-SA")
+      : ""}
+  </span>
+</div>
 
           <div className={styles.reviewScore}>
             <span>★ {Number(review.rating).toFixed(1)}</span>
@@ -1509,17 +1614,17 @@ function OrdersTable({ orders, updateStatus, savingId }) {
 
         <tbody>
           {orders.map((o) => (
-            <tr key={o.id}>
+            <tr key={o.key || o.id}>
               <td>
                 <strong className={styles.orderId}>
-                  JG-{String(o.id).padStart(4, "0")}
+                  {o.reference || `JG-${String(o.id).padStart(4, "0")}`}
                 </strong>
                 <small>{o.time}</small>
               </td>
 
               <td>{o.room}</td>
               <td>{o.item}</td>
-              <td>{o.total} ر.س</td>
+              <td>{o.type === "request" ? "—" : `${o.total} ر.س`}</td>
 
               <td>
                 <select
@@ -1533,15 +1638,15 @@ function OrdersTable({ orders, updateStatus, savingId }) {
                       : styles.statusWorking
                   }`}
                   value={o.status}
-                  disabled={savingId === o.id}
-                  onChange={(e) => updateStatus(o.id, e.target.value)}
+                  disabled={savingId === o.key}
+                  onChange={(e) => updateStatus(o, e.target.value)}
                 >
                   {statusOptions.map((s) => (
                     <option key={s}>{s}</option>
                   ))}
                 </select>
 
-                {savingId === o.id && <small>جارٍ الحفظ...</small>}
+                {savingId === o.key && <small>جارٍ الحفظ...</small>}
               </td>
             </tr>
           ))}

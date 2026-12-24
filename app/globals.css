@@ -59,6 +59,9 @@ button, select {
 
 .room-number {
   font-size: 14px;
+  display: inline-block;
+  white-space: nowrap;
+  color: #d5ad63;
 }
 
 .header-left select {
@@ -96,9 +99,11 @@ button, select {
 }
 
 .welcome h1 {
-  color: #e5bd72;
-  font-size: clamp(34px, 5vw, 52px);
+  color: #ffffff;
+  font-size: clamp(20px, 3vw, 30px);
+  font-weight: 700;
   margin: 5px 0;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
 
 .welcome p {
@@ -321,7 +326,7 @@ footer p {
   }
 
   .section-heading h2 {
-    font-size: 23px;
+    font-size: 20px;
   }
 
   .services-grid {
@@ -350,5 +355,50 @@ footer p {
 @media (max-width: 360px) {
   .services-grid {
     grid-template-columns: 1fr;
+
   }
+  .language-selector {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  background: #102536;
+  border: 1px solid #cda65d;
+  border-radius: 25px;
+  padding: 8px 12px;
+  color: #d5ad63;
+}
+
+.language-selector select {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: white;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.language-selector select {
+  background: transparent;
+  border: 1px solid #cda65d;
+  border-radius: 20px;
+  padding: 8px 14px;
+  color: white;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  outline: none;
+}
+
+.language-selector select option {
+  background: white;
+  color: #102536;
+}
+footer,
+footer p {
+  color: #ffffff;
+}
 }

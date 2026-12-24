@@ -3,7 +3,8 @@
 
 import { useState, useEffect } from "react";
 
-const API = "http://127.0.0.1:8000/api";
+const API = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api";
+
 
 const serviceIcons = [
   <svg key="cafe" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#C5A059" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
@@ -42,16 +43,33 @@ const serviceIcons = [
   <polygon points="14,13 17,21 25,21 19,26 21,35 14,30 7,35 9,26 3,21 11,21" />
   <polygon points="42,13 45,21 53,21 47,26 49,35 42,30 35,35 37,26 31,21 39,21" />
   <polygon points="70,13 73,21 81,21 75,26 77,35 70,30 63,35 65,26 59,21 67,21" />
-</svg>
+</svg>,
+
+    <svg
+    key="wifi"
+    width="48"
+    height="48"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="#C5A059"
+    strokeWidth="1.6"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M2 8.5a16 16 0 0 1 20 0" />
+    <path d="M5 12a11 11 0 0 1 14 0" />
+    <path d="M8.5 15.5a5.5 5.5 0 0 1 7 0" />
+    <circle cx="12" cy="19" r="0.8" fill="#C5A059" stroke="none" />
+  </svg>,
 
 ];
 
 const translations = {
   "العربية": {
     dir: "rtl", arrow: "←", hotelName: "فندق الجابري",
-    roomLabel: "غرفتك: 305", welcomeSmall: "مرحباً بك في",
-    welcomeText: "نسعد بإقامتك، كيف يمكننا خدمتك اليوم؟",
-    servicesTag: "خدماتنا", servicesHeading: "Services & Amenities",
+   roomLabel: "غرفتك:", welcomeSmall: "مرحباً بك في",
+    welcomeText: "أهلاً، كيف يمكننا خدمتك اليوم؟",
+    servicesTag: "خدماتنا", 
     servicesSub: "كل ما تحتاجه أثناء إقامتك في مكان واحد",
     requestsTitle: "طلباتي الأخيرة",
     requestsSub: "ستظهر طلباتك هنا لمتابعة حالتها.",
@@ -201,9 +219,60 @@ const actionStyle = {
 export default function Home() {
   const [selectedIndex, setSelectedIndex] = useState(null);
   const [language, setLanguage] = useState("العربية");
-  const [roomNumber, setRoomNumber] = useState("305");
+const [roomNumber, setRoomNumber] = useState("");
+const [roomToken, setRoomToken] = useState("");
+
+useEffect(() => {
+  const params = new URLSearchParams(window.location.search);
+
+  const room = params.get("room");
+  const token = params.get("token");
+
+  setRoomNumber(room || "");
+  setRoomToken(token || "");
+}, []);
+
+useEffect(() => {
+  if (!roomNumber || !roomToken) return;
+
+  async function fetchRecentRequests() {
+    try {
+      const response = await fetch(
+        `${API}/guest-requests?room_number=${encodeURIComponent(roomNumber)}`,
+        {
+          headers: {
+            Accept: "application/json",
+            "X-Guest-Token": roomToken,
+          },
+        }
+      );
+
+      if (!response.ok) throw new Error("Failed to fetch requests");
+
+      const data = await response.json();
+
+      setRecentRequests(
+        (data.data || []).map((request) => ({
+          title: request.service,
+          details: request.details,
+          status: {
+            pending: "جديد",
+            in_progress: "قيد التنفيذ",
+            completed: "مكتمل",
+            cancelled: "ملغي",
+          }[request.status] || request.status,
+        }))
+      );
+    } catch (error) {
+      console.error("تعذر تحميل الطلبات:", error);
+    }
+  }
+
+  fetchRecentRequests();
+}, [roomNumber, roomToken]);
 
   const [apiServices, setApiServices] = useState([]);
+  const [wifiSettings, setWifiSettings] = useState(null);
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState("");
 
@@ -211,11 +280,12 @@ export default function Home() {
   const [cafeNotes, setCafeNotes] = useState("");
   const [requestChoice, setRequestChoice] = useState("");
   const [requestDetails, setRequestDetails] = useState("");
+  const [laundryQuantities, setLaundryQuantities] = useState({});
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [recentRequests, setRecentRequests] = useState([]);
   const [rating, setRating] = useState(0);
-const [reviewComment, setReviewComment] = useState("");[]
+const [reviewComment, setReviewComment] = useState("");
 
   const t = translations[language] || translations["العربية"];
   const selectedService = selectedIndex !== null ? t.services[selectedIndex] : null;
@@ -237,6 +307,22 @@ const [reviewComment, setReviewComment] = useState("");[]
     fetchServices();
   }, []);
 
+  useEffect(() => {
+  async function fetchWifiSettings() {
+    try {
+      const response = await fetch(`${API}/wifi`);
+      if (!response.ok) throw new Error("Failed to fetch WiFi settings");
+
+      const data = await response.json();
+      setWifiSettings(data.data || null);
+    } catch (error) {
+      console.error("WiFi settings error:", error);
+    }
+  }
+
+  fetchWifiSettings();
+}, []);
+
   function changeQuantity(id, amount) {
     setCart((current) => {
       const next = { ...current };
@@ -257,51 +343,68 @@ const [reviewComment, setReviewComment] = useState("");[]
   );
 
   async function sendCafeOrder() {
-    if (!cartItems.length) {
-      setFeedback("أضيفي منتجًا واحدًا على الأقل إلى السلة.");
-      return;
-    }
-
-    setBusy(true);
-    setFeedback("");
-
-    try {
-      const response = await fetch(`${API}/orders`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({
-          room_number: roomNumber,
-          department: "cafe",
-          items: cartItems.map((item) => ({
-            name: item.name,
-            quantity: item.quantity
-          })),
-          notes: cafeNotes
-        })
-      });
-
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.message || "تعذر إرسال الطلب");
-      }
-
-      setRecentRequests((items) => [
-        { title: "طلب الكافيه", details: `الإجمالي: ${cartTotal} ر.س`, status: "تم الإرسال" },
-        ...items
-      ]);
-      setCart({});
-      setCafeNotes("");
-      setFeedback("تم إرسال طلبك بنجاح.");
-    } catch (error) {
-      setFeedback(error.message || "حدث خطأ أثناء إرسال الطلب.");
-    } finally {
-      setBusy(false);
-    }
+  if (!cartItems.length) {
+    setFeedback("أضيفي منتجًا واحدًا على الأقل إلى السلة.");
+    return;
   }
 
-  async function sendGeneralRequest(serviceName, details) {
+  if (!roomNumber || !roomToken) {
+    setFeedback("تعذر التحقق من الغرفة. يرجى مسح رمز QR مرة أخرى.");
+    return;
+  }
+
+  setBusy(true);
+  setFeedback("");
+
+  try {
+    const response = await fetch(`${API}/orders`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        "X-Guest-Token": roomToken,
+      },
+      body: JSON.stringify({
+        room_number: roomNumber,
+        department: "cafe",
+        items: cartItems.map((item) => ({
+          name: item.name,
+          quantity: item.quantity
+        })),
+        notes: cafeNotes
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "تعذر إرسال الطلب");
+    }
+
+    setRecentRequests((items) => [
+      { title: "طلب الكافيه", details: `الإجمالي: ${cartTotal} ر.س`, status: "تم الإرسال" },
+      ...items
+    ]);
+
+    setCart({});
+    setCafeNotes("");
+    setFeedback("تم إرسال طلبك بنجاح.");
+
+  } catch (error) {
+    setFeedback(error.message || "حدث خطأ أثناء إرسال الطلب.");
+  } finally {
+    setBusy(false);
+  }
+}
+
+ async function sendGeneralRequest(serviceName, details) {
   if (!details.trim()) {
     setFeedback("فضلاً اكتبي تفاصيل الطلب.");
+    return;
+  }
+
+  if (!roomNumber || !roomToken) {
+    setFeedback("تعذر التحقق من الغرفة. يرجى مسح رمز QR مرة أخرى.");
     return;
   }
 
@@ -311,7 +414,11 @@ const [reviewComment, setReviewComment] = useState("");[]
   try {
     const response = await fetch(`${API}/requests`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        "X-Guest-Token": roomToken,
+      },
       body: JSON.stringify({
         room_number: roomNumber,
         service: serviceName,
@@ -320,17 +427,44 @@ const [reviewComment, setReviewComment] = useState("");[]
     });
 
     const data = await response.json();
+
     if (!response.ok) {
       throw new Error(data.message || "تعذر إرسال الطلب");
     }
 
-    setRecentRequests((items) => [
-      { title: serviceName, details, status: "تم الإرسال" },
-      ...items
-    ]);
+    const historyResponse = await fetch(
+      `${API}/guest-requests?room_number=${encodeURIComponent(roomNumber)}`,
+      {
+        headers: {
+          Accept: "application/json",
+          "X-Guest-Token": roomToken,
+        },
+      }
+    );
+
+    if (!historyResponse.ok) {
+      throw new Error("تم إرسال الطلب، لكن تعذر تحديث سجل الطلبات.");
+    }
+
+    const historyData = await historyResponse.json();
+
+    setRecentRequests(
+      (historyData.data || []).map((request) => ({
+        title: request.service,
+        details: request.details,
+        status: {
+          pending: "جديد",
+          in_progress: "قيد التنفيذ",
+          completed: "مكتمل",
+          cancelled: "ملغي",
+        }[request.status] || request.status,
+      }))
+    );
+
     setRequestChoice("");
     setRequestDetails("");
     setFeedback("تم إرسال طلبك بنجاح.");
+
   } catch (error) {
     setFeedback(error.message || "حدث خطأ أثناء إرسال الطلب.");
   } finally {
@@ -350,10 +484,11 @@ async function sendReview() {
   try {
     const response = await fetch(`${API}/reviews`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json"
-      },
+     headers: {
+  "Content-Type": "application/json",
+  Accept: "application/json",
+  "X-Guest-Token": roomToken
+},
       body: JSON.stringify({
         room_number: roomNumber,
         rating: rating,
@@ -378,6 +513,7 @@ async function sendReview() {
 }
 
 function openService(index) {
+
   setSelectedIndex(index);
   setFeedback("");
   setRequestChoice("");
@@ -400,30 +536,26 @@ function openService(index) {
           </div>
         </div>
 
-        <div className="header-left">
-          <span className="room-number">{t.roomLabel}</span>
-          <select
-            value={language}
-            onChange={(e) => setLanguage(e.target.value)}
-            aria-label="اختيار اللغة"
-          >
-            <option value="العربية">العربية</option>
-            <option value="English">English</option>
-            <option value="Français">Français</option>
-            <option value="Bahasa Indonesia">Bahasa Indonesia</option>
-            <option value="Türkçe">Türkçe</option>
-            <option value="O‘zbek">O‘zbek</option>
-          </select>
-        </div>
+      <div className="language-selector">
+  <select
+    value={language}
+    onChange={(e) => setLanguage(e.target.value)}
+    aria-label="اختيار اللغة"
+  >
+    <option value="العربية">العربية</option>
+    <option value="English">English</option>
+    <option value="Français">Français</option>
+    <option value="Bahasa Indonesia">Bahasa Indonesia</option>
+    <option value="Türkçe">Türkçe</option>
+    <option value="O‘zbek">O‘zbek</option>
+  </select>
+</div>
       </header>
 
       <section className="welcome">
-        <div className="welcome-content">
-          <span className="welcome-small">{t.welcomeSmall}</span>
-          <h1>{t.hotelName}</h1>
-          <p>{t.welcomeText}</p>
-          <div className="gold-line"></div>
-        </div>
+       <div className="welcome-content">
+  <h1>أهلاً، كيف يمكننا خدمتك اليوم؟</h1>
+</div>
       </section>
 
       <section className="services-section">
@@ -479,17 +611,15 @@ function openService(index) {
             <div className="modal-icon">{serviceIcons[selectedIndex]}</div>
             <h2>{selectedService.title}</h2>
 
-            <div style={{ width: "100%", textAlign: "right" }}>
-              <label style={{ display: "block", marginBottom: "5px" }}>
-                رقم الغرفة
-              </label>
-              <input
-                style={inputStyle}
-                value={roomNumber}
-                onChange={(e) => setRoomNumber(e.target.value)}
-                maxLength={10}
-                placeholder="305"
-              />
+           <div style={{ width: "100%", textAlign: "right", marginBottom: "15px" }}>
+  {roomNumber ? (
+    <p>
+      غرفتك: <strong>{roomNumber}</strong>
+    </p>
+  ) : (
+    <p>يرجى مسح رمز QR الخاص بغرفتك للمتابعة.</p>
+  )}
+
 
               {selectedIndex === 0 && (
                 <>
@@ -562,7 +692,7 @@ function openService(index) {
 
               {selectedIndex === 1 && (
                 <>
-                  <p>اختاري الخدمة التي تحتاجينها:</p>
+                  <p>اختر الخدمة التي تحتاجها:</p>
                   <select style={inputStyle} value={requestChoice} onChange={(e) => setRequestChoice(e.target.value)}>
                     <option value="">اختيار الخدمة</option>
                     <option value="تنظيف الغرفة">تنظيف الغرفة</option>
@@ -589,32 +719,115 @@ function openService(index) {
                 </>
               )}
 
-              {selectedIndex === 2 && (
-                <>
-                  <p>اختاري خدمة المغسلة:</p>
-                  <select style={inputStyle} value={requestChoice} onChange={(e) => setRequestChoice(e.target.value)}>
-                    <option value="">اختيار الخدمة</option>
-                    <option value="غسيل ملابس">غسيل ملابس</option>
-                    <option value="كي الملابس">كي الملابس</option>
-                    <option value="غسيل وكي">غسيل وكي</option>
-                  </select>
-                  <label>عدد القطع والتفاصيل</label>
-                  <textarea
-                    style={{ ...inputStyle, minHeight: "90px" }}
-                    value={requestDetails}
-                    onChange={(e) => setRequestDetails(e.target.value)}
-                    placeholder="مثال: 3 قمصان وقطعتان..."
-                  />
-                  <button
-                    className="main-button"
-                    style={{ width: "100%" }}
-                    disabled={busy || !requestChoice}
-                    onClick={() => sendGeneralRequest("laundry", `${requestChoice}: ${requestDetails}`)}
-                  >
-                    {busy ? "جاري الإرسال..." : "إرسال طلب المغسلة"}
-                  </button>
-                </>
-              )}
+             
+{selectedIndex === 2 && (
+  <>
+    <p>اختر خدمات المغسلة وحدد الكمية:</p>
+
+    {apiServices
+      .filter(
+        (service) =>
+          service.category === "laundry" && service.is_active
+      )
+      .map((service) => (
+        <div
+          key={service.id}
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: "12px",
+            marginBottom: "12px",
+            padding: "12px",
+            border: "1px solid #ddd",
+            borderRadius: "10px",
+          }}
+        >
+          <div>
+            <strong>{service.name}</strong>
+            <p style={{ margin: "5px 0" }}>
+              {Number(service.price).toFixed(2)} ريال
+            </p>
+          </div>
+
+          <input
+            type="number"
+            min="0"
+            style={{ ...inputStyle, width: "75px" }}
+            value={laundryQuantities[service.id] || ""}
+            placeholder="الكمية"
+            onChange={(e) =>
+              setLaundryQuantities((prev) => ({
+                ...prev,
+                [service.id]: Math.max(0, Number(e.target.value)),
+              }))
+            }
+          />
+        </div>
+      ))}
+
+    {(() => {
+      const selectedItems = apiServices.filter(
+        (service) =>
+          service.category === "laundry" &&
+          service.is_active &&
+          Number(laundryQuantities[service.id]) > 0
+      );
+
+      const total = selectedItems.reduce(
+        (sum, service) =>
+          sum +
+          Number(service.price) *
+            Number(laundryQuantities[service.id]),
+        0
+      );
+
+      return (
+        <>
+          <p>
+            الإجمالي: <strong>{total.toFixed(2)} ريال</strong>
+          </p>
+
+          <label>ملاحظات إضافية</label>
+          <textarea
+            style={{ ...inputStyle, minHeight: "90px" }}
+            value={requestDetails}
+            onChange={(e) => setRequestDetails(e.target.value)}
+            placeholder="أي تفاصيل إضافية..."
+          />
+
+          <button
+            className="main-button"
+            style={{ width: "100%" }}
+            disabled={busy || selectedItems.length === 0}
+            onClick={() => {
+              const details = selectedItems
+                .map(
+                  (service) =>
+                    `${service.name} × ${laundryQuantities[service.id]} = ${
+                      Number(service.price) *
+                      Number(laundryQuantities[service.id])
+                    } ريال`
+                )
+                .join("، ");
+
+              sendGeneralRequest(
+                "laundry",
+                `${details} | الإجمالي: ${total.toFixed(2)} ريال | ملاحظات: ${requestDetails}`
+              );
+
+              setLaundryQuantities({});
+              setRequestDetails("");
+            }}
+          >
+            {busy ? "جاري الإرسال..." : "إرسال طلب المغسلة"}
+          </button>
+        </>
+      );
+    })()}
+  </>
+)}
+
 
               {selectedIndex === 3 && (
   <>
@@ -635,7 +848,7 @@ function openService(index) {
       ☎ اتصال بالاستقبال
     </a>
 
-    <p>أو أرسلي طلبك من هنا:</p>
+    <p>أو أرسل طلبك من هنا:</p>
 
     <select
       style={inputStyle}
@@ -649,7 +862,7 @@ function openService(index) {
       <option value="طلب آخر">طلب آخر</option>
     </select>
 
-    <label>اكتبي رسالتك</label>
+    <label>اكتب رسالتك</label>
     <textarea
       style={{ ...inputStyle, minHeight: "90px" }}
       value={requestDetails}
@@ -673,67 +886,32 @@ function openService(index) {
   </>
 )}
 
-              {selectedIndex === 4 && (
+ 
+{selectedIndex === 4 && (
   <div style={{ textAlign: "center", padding: "15px" }}>
-    <p>نسعد بتقييمك لإقامتك في فندق الجابري</p>
+    <div style={{ borderTop: "1px solid #eee", paddingTop: "20px", marginTop: "10px", textAlign: "center" }}>
+      <h3 style={{ color: "#A8874D", marginBottom: "12px" }}>
+        تقييمات ضيوفنا ✨
+      </h3>
 
-    <h3 style={{ marginTop: "20px" }}>كيف تقيّم إقامتك؟</h3>
-
-    <div style={{
-      display: "flex",
-      justifyContent: "center",
-      gap: "8px",
-      margin: "15px 0"
-    }}>
-      {[1, 2, 3, 4, 5].map((star) => (
-        <button
-          key={star}
-          type="button"
-          onClick={() => setRating(star)}
-          style={{
-            background: "none",
-            border: "none",
-            cursor: "pointer",
-            fontSize: "35px",
-            color: star <= rating ? "#C5A059" : "#ddd"
-          }}
-        >
-          ★
-        </button>
-      ))}
-    </div>
-
-    <p style={{ color: "#888" }}>
-      {rating ? `تقييمك: ${rating} من 5` : "اختاري عدد النجوم"}
-    </p>
-
-    <label style={{ display: "block", textAlign: "right" }}>
-      تعليقك (اختياري)
-    </label>
-
-    <textarea
-      style={{ ...inputStyle, minHeight: "90px" }}
-      value={reviewComment}
-      onChange={(e) => setReviewComment(e.target.value)}
-      placeholder="شاركونا رأيكم في الإقامة..."
-    />
-
-    <button
-      className="main-button"
-      style={{ width: "100%", marginBottom: "15px" }}
-      disabled={busy}
-      onClick={sendReview}
-    >
-      {busy ? "جاري الإرسال..." : "إرسال التقييم"}
-    </button>
-
-    <div style={{ borderTop: "1px solid #eee", paddingTop: "15px" }}>
-      <p style={{ color: "#888" }}>
-        ويمكنك أيضًا تقييم الفندق عبر Google Maps
+      <p style={{ lineHeight: "1.9", marginBottom: "18px" }}>
+        ممتنون لكل ضيف أقام في فندق الجابري وأسعدنا بتقييمه،
+        وجودكم يصنع الفارق، وثقتكم دافعنا للأفضل دائمًا.
       </p>
 
+      <div style={{
+        background: "#faf7f0",
+        borderRadius: "10px",
+        padding: "15px",
+        marginBottom: "18px"
+      }}>
+        <strong style={{ color: "#A8874D", fontSize: "18px" }}>
+          ثقة 224 ضيفًا • تقييم 4.1 ★
+        </strong>
+      </div>
+
       <a
-        href="https://maps.app.goo.gl/NQ8TjH2LwRvvd9a39?g_st=ic"
+        href="https://maps.app.goo.gl/z6Ky2dY4key8EdsNA?g_st=ic"
         target="_blank"
         rel="noopener noreferrer"
         className="main-button"
@@ -745,30 +923,41 @@ function openService(index) {
           boxSizing: "border-box"
         }}
       >
-        قيّم إقامتك على Google Maps
+        شاركنا تقييمك على Google Maps
       </a>
     </div>
   </div>
 )}
 
-              {selectedIndex === 5 && (
-                <div style={{ textAlign: "center", padding: "15px" }}>
-                  <h3>بيانات شبكة Wi-Fi</h3>
-                  <p style={{ marginTop: "15px" }}>اسم الشبكة</p>
-                  <strong style={{ fontSize: "18px" }}>ALJABRI_GUEST</strong>
-                  <p style={{ marginTop: "18px" }}>كلمة المرور</p>
-                  <strong style={{ fontSize: "18px" }}>12345678</strong>
-                  <button
-                    style={{ ...actionStyle, display: "block", margin: "20px auto 0" }}
-                    onClick={() => {
-                      navigator.clipboard?.writeText("12345678");
-                      setFeedback("تم نسخ كلمة المرور.");
-                    }}
-                  >
-                    نسخ كلمة المرور
-                  </button>
-                </div>
-              )}
+
+             {selectedIndex === 5 && (
+  <div style={{ textAlign: "center", padding: "15px" }}>
+    <h3>بيانات شبكة Wi-Fi</h3>
+
+    <p style={{ marginTop: "15px" }}>اسم الشبكة</p>
+    <strong style={{ fontSize: "18px" }}>
+      {wifiSettings?.network_name || "غير متوفر"}
+    </strong>
+
+    <p style={{ marginTop: "18px" }}>كلمة المرور</p>
+    <strong style={{ fontSize: "18px" }}>
+      {wifiSettings?.password || "غير متوفر"}
+    </strong>
+
+    <button
+      style={{ ...actionStyle, display: "block", margin: "20px auto 0" }}
+      onClick={() => {
+        if (wifiSettings?.password) {
+          navigator.clipboard?.writeText(wifiSettings.password);
+          setFeedback("تم نسخ كلمة المرور.");
+        }
+      }}
+      disabled={!wifiSettings?.password}
+    >
+      نسخ كلمة المرور
+    </button>
+  </div>
+)}
 
               {feedback && (
                 <p style={{
